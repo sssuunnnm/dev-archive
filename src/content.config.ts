@@ -10,7 +10,7 @@ const technologyEnum = z.enum([
   'java', 'spring', 'spring-boot',
   'python', 'javascript', 'typescript', 'cpp',
   'react', 'next-js', 'vue', 'astro',
-  'docker', 'kubernetes', 'nginx', 'github-actions', 'jenkins',
+  'docker', 'kubernetes', 'nginx', 'github-actions', 'jenkins', 'ansible',
   'aws', 'linux', 'git',
   'mysql', 'redis', 'mongodb', 'postgresql', 'chromadb',
   'android', 'kotlin', 'mapbox', 'fcm',
