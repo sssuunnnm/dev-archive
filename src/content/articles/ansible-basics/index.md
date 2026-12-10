@@ -4,7 +4,7 @@ description: Ansible의 구성 요소(Inventory, Playbook, Module, Role)와 멱�
 date: 2026-12-09
 updated:
 category: infra
-technology: [ansible, linux]
+technology: [ansible]
 tags: [iac, configuration-management, automation]
 type: study
 status: evergreen
@@ -38,14 +38,9 @@ Ansible은 SSH로 접속해서 YAML로 적은 "원하는 상태"를 서버에 �
 
 ### 구성 요소
 
-```text
-제어 노드(Ansible 설치) --SSH--> 대상 서버 1, 2, 3 ...
-        │
-        ├─ Inventory   : 어떤 서버를 대상으로 할지
-        ├─ Playbook    : 무엇을 할지 (Play → Task 목록)
-        ├─ Module      : Task가 실제로 호출하는 기능 단위 (apt, copy, service ...)
-        └─ Role        : Playbook을 재사용 가능한 폴더 구조로 묶은 것
-```
+![Ansible 구성 요소와 실행 구조](./image/01-architecture.png)
+
+**제어 노드에서 SSH로 대상 서버에 모듈을 실행한다 (대상 서버에는 에이전트가 없다)**
 
 - **Inventory**: 대상 서버 목록. 그룹으로 묶어서 `web`, `db`처럼 지정한다.
 - **Playbook**: 대상 그룹(`hosts`)에 수행할 Task를 순서대로 적은 YAML 파일.
@@ -134,6 +129,10 @@ ansible-playbook -i inventory.ini site.yml
 ```
 
 실행 결과의 상태 표시로 멱등성을 확인할 수 있다. 처음 실행하면 `changed`, 두 번째부터는 변경이 없으니 `ok`로 나온다.
+
+![Task 실행과 멱등성 흐름](./image/02-task-flow.png)
+
+**Task는 현재 상태를 확인해 다를 때만 변경하고, 변경이 있을 때만 Handler가 실행된다**
 
 ### Role 구조
 
