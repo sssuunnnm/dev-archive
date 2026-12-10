@@ -194,6 +194,44 @@ ansible web -i inventory.ini -m apt -a "name=nginx state=present" --become
         state: restarted
 ```
 
+Playbook의 `template` 모듈은 Playbook과 같은 위치의 `templates/` 폴더에서 `nginx.conf.j2`를 찾는다. 실행 전에 이 파일을 먼저 만들어둔다. `{{ http_port }}`는 Playbook의 `vars`에서 치환된다.
+
+```bash
+# Playbook 옆에 templates 폴더 생성
+mkdir -p templates
+```
+
+```nginx
+# templates/nginx.conf.j2
+user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    server {
+        listen {{ http_port }};
+        server_name _;
+        root /var/www/html;
+        index index.html;
+    }
+}
+```
+
+```text
+.
+├─ inventory.ini
+├─ site.yml
+└─ templates/
+   └─ nginx.conf.j2
+```
+
 ```bash
 # 문법 검사
 ansible-playbook -i inventory.ini site.yml --syntax-check
@@ -230,9 +268,9 @@ ansible-playbook -i inventory.ini site.yml
 .ansidem .badge { font-family: monospace; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 10px; border: 1px solid currentColor; white-space: nowrap; }
 .ansidem .badge.ok { color: var(--ok); }
 .ansidem .badge.changed { color: var(--chg); }
-.ansidem .badge.skipped { color: var(--skip); }
+.ansidem .badge.notrun { color: var(--skip); }
 .ansidem .row.changed { border-color: var(--chg); }
-.ansidem .row.skipped { opacity: 0.45; }
+.ansidem .row.notrun { opacity: 0.45; }
 .ansidem .recap { border-radius: 8px; padding: 10px 12px; background: var(--card2); font-size: 13px; margin-top: 12px; }
 .ansidem .recap code { font-size: 12.5px; }
 </style>
@@ -260,12 +298,13 @@ ansible-playbook -i inventory.ini site.yml
   ];
   const scenes = {
     first: { st: ['changed', 'changed', 'changed', 'changed'], msg: '처음에는 서버 상태가 Playbook과 달라서 모든 Task가 <b>changed</b>이고, 설정 파일이 바뀌었으니 Handler도 실행된다.' },
-    second: { st: ['ok', 'ok', 'ok', 'skipped'], msg: '이미 원하는 상태라서 전부 <b>ok</b>이고, 변경이 없으니 Handler는 실행되지 않는다 (멱등성).' },
+    second: { st: ['ok', 'ok', 'ok', 'notrun'], msg: '이미 원하는 상태라서 전부 <b>ok</b>이고, 변경이 없으니 notify 되지 않은 Handler는 <b>미실행</b> 상태로 남는다 (멱등성).' },
     edit: { st: ['ok', 'changed', 'ok', 'changed'], msg: '바뀐 부분(설정 파일)만 <b>changed</b>로 처리되고, 그 변경 때문에 notify 된 Handler만 실행된다.' }
   };
   function recapText(st) {
     const c = (k) => st.filter((x) => x === k).length;
-    return '<code>ok=' + c('ok') + ' changed=' + c('changed') + ' skipped=' + c('skipped') + '</code>';
+    // Ansible recap의 ok는 changed도 포함한다. notify 되지 않은 Handler는 실행 대상이 아니라 집계하지 않는다.
+    return '<code>ok=' + (c('ok') + c('changed')) + ' changed=' + c('changed') + '</code>';
   }
   function select(key) {
     const sc = scenes[key];
@@ -273,7 +312,7 @@ ansible-playbook -i inventory.ini site.yml
     rowsEl.innerHTML = tasks.map((t, i) => `
       <div class="row ${sc.st[i]}">
         <div class="name">${t.name}<small>${t.sub}</small></div>
-        <span class="badge ${sc.st[i]}">${sc.st[i]}</span>
+        <span class="badge ${sc.st[i]}">${sc.st[i] === 'notrun' ? '미실행' : sc.st[i]}</span>
       </div>`).join('');
     recapEl.innerHTML = recapText(sc.st) + '<br>' + sc.msg;
   }
@@ -283,6 +322,8 @@ ansible-playbook -i inventory.ini site.yml
 </script>
 
 ### Role 구조
+
+위 Playbook의 `tasks`, `handlers`, `templates`를 아래처럼 파일로 나눠 담은 구조다. `tasks/main.yml`에는 Task 목록을, `handlers/main.yml`에는 Handler를, `templates/`에는 `nginx.conf.j2`를 그대로 옮긴다.
 
 ```text
 roles/
