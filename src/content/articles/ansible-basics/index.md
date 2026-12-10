@@ -38,9 +38,86 @@ Ansible은 SSH로 접속해서 YAML로 적은 "원하는 상태"를 서버에 �
 
 ### 구성 요소
 
-![Ansible 구성 요소와 실행 구조](./image/01-architecture.png)
+같은 구조를 구성 요소별로 눌러보면, 각 요소가 어느 단계에서 무슨 역할을 하는지 확인할 수 있다.
 
-**제어 노드에서 SSH로 대상 서버에 모듈을 실행한다 (대상 서버에는 에이전트가 없다)**
+<div class="ansarch">
+<style>
+.ansarch {
+  --ink: #1c1917; --sub: #6b7280; --line: #e5e7eb; --card: #fafafa; --card2: #f4f4f5; --accent: #466b8f;
+  font-family: 'Pretendard', system-ui, sans-serif; font-size: 14px; line-height: 1.6; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 16px; padding: 20px; background: var(--card); margin: 24px 0;
+}
+.dark .ansarch { --ink: #e5e7eb; --sub: #9ca3af; --line: #374151; --card: #18181b; --card2: #27272a; --accent: #8fadc7; }
+.ansarch .stage { display: flex; align-items: stretch; gap: 12px; margin-bottom: 14px; }
+.ansarch .ctrl { flex: 1.2; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--card2); }
+.ansarch .ctrl .title { font-weight: 700; font-size: 13px; text-align: center; margin-bottom: 8px; }
+.ansarch .item {
+  display: block; width: 100%; text-align: left; margin-bottom: 6px; background: var(--card); color: var(--ink);
+  border: 2px solid var(--line); border-radius: 8px; padding: 7px 10px; font-family: inherit; font-size: 13px; cursor: pointer; transition: all 0.15s;
+}
+.ansarch .item:last-child { margin-bottom: 0; }
+.ansarch .item b { display: block; }
+.ansarch .item span { font-size: 11.5px; color: var(--sub); }
+.ansarch .item[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.ansarch .link { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 64px; color: var(--sub); font-size: 11.5px; text-align: center; }
+.ansarch .link .arrow { font-size: 22px; color: var(--accent); line-height: 1; }
+.ansarch .link b { color: var(--ink); font-size: 13px; }
+.ansarch .nodes { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.ansarch .node { flex: 1; border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--card2); text-align: center; transition: all 0.15s; }
+.ansarch .node b { display: block; font-size: 13px; }
+.ansarch .node span { font-size: 11.5px; color: var(--sub); }
+.ansarch .node.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.ansarch .node.off { opacity: 0.4; }
+.ansarch .desc { border-radius: 8px; padding: 10px 12px; background: var(--card2); font-size: 13px; }
+.ansarch .desc b { color: var(--accent); }
+@media (max-width: 560px) { .ansarch .stage { flex-direction: column; } .ansarch .link .arrow { transform: rotate(90deg); } }
+</style>
+<div class="stage">
+  <div class="ctrl">
+    <div class="title">제어 노드 (Control Node)</div>
+    <button class="item" data-k="inventory" aria-pressed="true"><b>Inventory</b><span>어떤 서버를 대상으로 할지</span></button>
+    <button class="item" data-k="playbook" aria-pressed="false"><b>Playbook (Play → Task)</b><span>무엇을 할지, YAML로 기술</span></button>
+    <button class="item" data-k="module" aria-pressed="false"><b>Module</b><span>apt, copy, template, service ...</span></button>
+    <button class="item" data-k="role" aria-pressed="false"><b>Role</b><span>Playbook을 재사용 단위로 묶음</span></button>
+  </div>
+  <div class="link"><div class="arrow">→</div><b>SSH</b><div>에이전트 없음</div></div>
+  <div class="nodes">
+    <div class="node" data-n="web1"><b>web1</b><span></span></div>
+    <div class="node" data-n="web2"><b>web2</b><span></span></div>
+    <div class="node" data-n="db1"><b>db1</b><span></span></div>
+  </div>
+</div>
+<div class="desc" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  const root = document.currentScript.previousElementSibling;
+  if (!root || !root.classList.contains('ansarch')) return;
+  const items = root.querySelectorAll('.item');
+  const nodes = root.querySelectorAll('.node');
+  const descEl = root.querySelector('.desc');
+  const data = {
+    inventory: { on: ['web1', 'web2', 'db1'], note: '대상 후보', desc: '<b>Inventory</b> — 접속 대상 서버 목록이다. <code>web</code>, <code>db</code>처럼 그룹으로 묶고, Playbook의 <code>hosts</code>가 이 그룹을 가리킨다.' },
+    playbook: { on: ['web1', 'web2'], note: 'hosts: web', desc: '<b>Playbook</b> — <code>hosts: web</code>처럼 대상 그룹을 정하고, 그 서버들에 수행할 Task를 순서대로 적는다. 이 예시에서는 <code>web</code> 그룹만 대상이 된다.' },
+    module: { on: ['web1', 'web2'], note: '모듈 실행', desc: '<b>Module</b> — Task가 호출하는 실제 기능이다. 제어 노드가 모듈을 대상 서버에 임시로 전송해 실행하고 결과를 돌려받으므로, 서버에 에이전트를 설치할 필요가 없다.' },
+    role: { on: ['web1', 'web2'], note: 'role: nginx', desc: '<b>Role</b> — <code>tasks/</code>, <code>handlers/</code>, <code>templates/</code> 등으로 나눈 재사용 단위다. 같은 Role을 여러 Playbook, 여러 그룹에 그대로 적용할 수 있다.' }
+  };
+  function select(k) {
+    const d = data[k];
+    items.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+    nodes.forEach((n) => {
+      const on = d.on.includes(n.dataset.n);
+      n.classList.toggle('on', on);
+      n.classList.toggle('off', !on);
+      n.querySelector('span').textContent = on ? d.note : '대상 아님';
+    });
+    descEl.innerHTML = d.desc;
+  }
+  items.forEach((b) => b.addEventListener('click', () => select(b.dataset.k)));
+  select('inventory');
+})();
+</script>
 
 - **Inventory**: 대상 서버 목록. 그룹으로 묶어서 `web`, `db`처럼 지정한다.
 - **Playbook**: 대상 그룹(`hosts`)에 수행할 Task를 순서대로 적은 YAML 파일.
@@ -130,9 +207,80 @@ ansible-playbook -i inventory.ini site.yml
 
 실행 결과의 상태 표시로 멱등성을 확인할 수 있다. 처음 실행하면 `changed`, 두 번째부터는 변경이 없으니 `ok`로 나온다.
 
-![Task 실행과 멱등성 흐름](./image/02-task-flow.png)
+실행 상황을 바꿔가며 Task 결과와 Handler 실행 여부를 확인해보면 멱등성이 더 분명해진다.
 
-**Task는 현재 상태를 확인해 다를 때만 변경하고, 변경이 있을 때만 Handler가 실행된다**
+<div class="ansidem">
+<style>
+.ansidem {
+  --ink: #1c1917; --sub: #6b7280; --line: #e5e7eb; --card: #fafafa; --card2: #f4f4f5; --accent: #466b8f;
+  --ok: #4d7c5b; --chg: #b7791f; --skip: #6b7280;
+  font-family: 'Pretendard', system-ui, sans-serif; font-size: 14px; line-height: 1.6; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 16px; padding: 20px; background: var(--card); margin: 24px 0;
+}
+.dark .ansidem { --ink: #e5e7eb; --sub: #9ca3af; --line: #374151; --card: #18181b; --card2: #27272a; --accent: #8fadc7; --ok: #86c19a; --chg: #e0b45a; --skip: #9ca3af; }
+.ansidem .toggle { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.ansidem .togbtn {
+  flex: 1; min-width: 130px; background: var(--card2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+  padding: 9px 12px; font-family: inherit; font-weight: 700; font-size: 13px; cursor: pointer;
+}
+.ansidem .togbtn[aria-pressed="true"] { background: var(--accent); color: var(--card); border-color: var(--accent); }
+.ansidem .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 2px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; background: var(--card2); transition: all 0.15s; }
+.ansidem .row .name { font-size: 13px; }
+.ansidem .row .name small { display: block; color: var(--sub); font-size: 11.5px; }
+.ansidem .badge { font-family: monospace; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 10px; border: 1px solid currentColor; white-space: nowrap; }
+.ansidem .badge.ok { color: var(--ok); }
+.ansidem .badge.changed { color: var(--chg); }
+.ansidem .badge.skipped { color: var(--skip); }
+.ansidem .row.changed { border-color: var(--chg); }
+.ansidem .row.skipped { opacity: 0.45; }
+.ansidem .recap { border-radius: 8px; padding: 10px 12px; background: var(--card2); font-size: 13px; margin-top: 12px; }
+.ansidem .recap code { font-size: 12.5px; }
+</style>
+<div class="toggle">
+  <button class="togbtn" data-s="first" aria-pressed="true">1회차 (처음 실행)</button>
+  <button class="togbtn" data-s="second" aria-pressed="false">2회차 (그대로 재실행)</button>
+  <button class="togbtn" data-s="edit" aria-pressed="false">설정 파일만 수정 후 실행</button>
+</div>
+<div class="rows"></div>
+<div class="recap" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  const root = document.currentScript.previousElementSibling;
+  if (!root || !root.classList.contains('ansidem')) return;
+  const btns = root.querySelectorAll('.togbtn');
+  const rowsEl = root.querySelector('.rows');
+  const recapEl = root.querySelector('.recap');
+  const tasks = [
+    { name: 'nginx 설치', sub: 'ansible.builtin.apt' },
+    { name: '설정 파일 배포', sub: 'ansible.builtin.template (notify: nginx 재시작)' },
+    { name: 'nginx 기동 및 자동 시작', sub: 'ansible.builtin.service' },
+    { name: 'nginx 재시작', sub: 'handler — notify 된 경우에만 실행' }
+  ];
+  const scenes = {
+    first: { st: ['changed', 'changed', 'changed', 'changed'], msg: '처음에는 서버 상태가 Playbook과 달라서 모든 Task가 <b>changed</b>이고, 설정 파일이 바뀌었으니 Handler도 실행된다.' },
+    second: { st: ['ok', 'ok', 'ok', 'skipped'], msg: '이미 원하는 상태라서 전부 <b>ok</b>이고, 변경이 없으니 Handler는 실행되지 않는다 (멱등성).' },
+    edit: { st: ['ok', 'changed', 'ok', 'changed'], msg: '바뀐 부분(설정 파일)만 <b>changed</b>로 처리되고, 그 변경 때문에 notify 된 Handler만 실행된다.' }
+  };
+  function recapText(st) {
+    const c = (k) => st.filter((x) => x === k).length;
+    return '<code>ok=' + c('ok') + ' changed=' + c('changed') + ' skipped=' + c('skipped') + '</code>';
+  }
+  function select(key) {
+    const sc = scenes[key];
+    btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === key)));
+    rowsEl.innerHTML = tasks.map((t, i) => `
+      <div class="row ${sc.st[i]}">
+        <div class="name">${t.name}<small>${t.sub}</small></div>
+        <span class="badge ${sc.st[i]}">${sc.st[i]}</span>
+      </div>`).join('');
+    recapEl.innerHTML = recapText(sc.st) + '<br>' + sc.msg;
+  }
+  btns.forEach((b) => b.addEventListener('click', () => select(b.dataset.s)));
+  select('first');
+})();
+</script>
 
 ### Role 구조
 
