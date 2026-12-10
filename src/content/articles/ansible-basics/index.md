@@ -1,7 +1,7 @@
 ---
 title: Ansible 기초 — 에이전트 없이 서버 설정을 코드로 관리하기
 description: Ansible의 구성 요소(Inventory, Playbook, Module, Role)와 멱등성, 기본 사용법을 예제로 정리한다
-date: 2026-12-09
+date: 2026-12-10
 updated:
 category: infra
 technology: [ansible]
@@ -12,7 +12,7 @@ series:
 projects:
 related:
 aliases:
-draft: true
+draft: false
 ---
 
 ## 한 줄 요약
